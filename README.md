@@ -1,47 +1,60 @@
 # noctalia-templates
 
-Community-shaped [Noctalia](https://github.com/noctalia-dev/noctalia) v5 app
-templates. Each top-level directory is one catalog id and can be copied into a
-PR against [noctalia-dev/community-templates](https://github.com/noctalia-dev/community-templates).
+[Noctalia](https://github.com/noctalia-dev/noctalia) v5 templates that keep other
+apps on the same palette as the shell. When the theme changes, Noctalia renders
+each enabled template and writes the result into that app's config.
 
-This repo is a **staging** copy. It is **not** submitted upstream yet.
-
-Live host copies used by this machine stay in the dotfiles stow package
-(`system-configs/noctalia/.config/noctalia/templates/`). Those user-template
-entries keep host-only hook paths. This repo is the portable export.
+These follow the same layout as
+[noctalia-dev/community-templates](https://github.com/noctalia-dev/community-templates).
 
 ## Templates
 
 | Id | App | Category | What it themes |
 |---|---|---|---|
-| [`brave/`](brave/) | Brave | browser | Chrome theme pack (tabs, toolbar, NTP, omnibox) |
-| [`herdr/`](herdr/) | Herdr | terminal | `[theme]` / `[theme.custom]` in `config.toml` |
+| [`brave/`](brave/) | Brave | browser | Chrome theme pack: tabs, toolbar, frame, NTP, omnibox |
+| [`herdr/`](herdr/) | Herdr | terminal | `[theme]` / `[theme.custom]` in `~/.config/herdr/config.toml` |
 
-## Layout
-
-Matches the community repo: one directory per app, named after the id.
+Each directory is one catalog id:
 
 ```
 brave/
-  template.toml     # [catalog.brave] + [templates.brave]
-  manifest.json     # input, Noctalia template syntax
-  apply.sh          # optional post-render hook
-  README.md         # first-time click-through + limits
+  template.toml     # catalog entry + where the file is rendered
+  manifest.json     # input, in Noctalia template syntax
+  apply.sh          # optional hook, run after the render
+  README.md         # first-time setup and limits
 ```
 
-`{{ config_dir }}` in a **community** `post_hook` is the cached template folder,
-so hooks are `bash '{{ config_dir }}/apply.sh' {{ mode }}`. That is **not**
-the same as a user template, where `{{ config_dir }}` is `~/.config/noctalia`.
+## How a template works
 
-## Test as a user template
+1. Noctalia fills `{{ colors.<role>.default.<fmt> }}` tokens from the active palette.
+2. The rendered file lands at `output_path` in `template.toml`.
+3. If the app still needs a pointer, import, reload, or extra files, `post_hook`
+   runs `apply.sh`.
 
-You do not need a fork of the shell. Point Noctalia at a working copy:
+`{{ config_dir }}` in a hook is **this template's own directory** (the copy
+Noctalia cached), so hooks look like:
+
+```toml
+post_hook = "bash '{{ config_dir }}/apply.sh' {{ mode }}"
+```
+
+`{{ mode }}` is `dark` or `light`.
+
+## Use as a user template
+
+Point Noctalia at a clone of this repo in `~/.config/noctalia/config.toml`
+(or another `*.toml` next to it):
 
 ```toml
 [theme.templates.user.brave]
-input_path  = "~/source/noctalia-templates/brave/manifest.json"
+input_path  = "~/src/noctalia-templates/brave/manifest.json"
 output_path = "$XDG_CACHE_HOME/noctalia/brave-theme/manifest.json"
-post_hook   = "bash '~/source/noctalia-templates/brave/apply.sh' {{ mode }}"
+post_hook   = "bash '~/src/noctalia-templates/brave/apply.sh' {{ mode }}"
+
+[theme.templates.user.herdr]
+input_path  = "~/src/noctalia-templates/herdr/theme.toml"
+output_path = "$XDG_CACHE_HOME/noctalia/herdr/theme.toml"
+post_hook   = "bash '~/src/noctalia-templates/herdr/apply.sh' {{ mode }}"
 ```
 
 Then:
@@ -49,32 +62,19 @@ Then:
 ```sh
 noctalia theme --list-templates
 noctalia msg templates-apply
-python3 .github/workflows/validate-templates.py
 ```
 
-Test dark and light. Apply twice to prove the hook is idempotent.
+Confirm each id shows as `user`. Change the palette, or apply twice, and check
+the app. First-time click-through (Brave: load unpacked) is in each template's
+README.
 
-## Validate
-
-CI runs the same script as upstream:
-
-```sh
-python3 .github/workflows/validate-templates.py
-```
-
-## Submit later (do not do this automatically)
-
-When a template is ready:
-
-1. Fork `noctalia-dev/community-templates`.
-2. Copy **one** app directory (`brave/` *or* `herdr/`) onto `main`.
-3. Open **one PR per app**.
-4. Fill [their PR template](https://github.com/noctalia-dev/community-templates/blob/main/.github/PULL_REQUEST_TEMPLATE.md): screenshot, app version, dark/light/idempotent checks.
-
-Do not open that PR unless the user asks.
+A user template's `{{ config_dir }}` is `~/.config/noctalia`, which is why the
+hook above uses a full path to `apply.sh`. Once a template is enabled from the
+community catalog, Noctalia resolves `{{ config_dir }}` to the cached template
+folder instead.
 
 ## Docs
 
-- [community-templates README](https://github.com/noctalia-dev/community-templates)
 - [App theming](https://docs.noctalia.dev/noctalia/theming/app-theming/)
 - [Template reference](https://docs.noctalia.dev/noctalia/theming/templates/)
+- [community-templates](https://github.com/noctalia-dev/community-templates)
